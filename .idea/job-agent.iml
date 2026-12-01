@@ -5,6 +5,7 @@
       <sourceFolder url="file://$MODULE_DIR$/job-agent/src" isTestSource="false" />
       <excludeFolder url="file://$MODULE_DIR$/job-agent/.venv" />
     </content>
+    <orderEntry type="jdk" jdkName="D:\Agent\job-agent\.venv" jdkType="Python SDK" />
     <orderEntry type="sourceFolder" forTests="false" />
   </component>
 </module>

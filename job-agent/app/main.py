@@ -10,6 +10,7 @@ from app.core import request_auth
 from app.core.database_schema import job_imports, users
 from app.core.observability import log_request
 from app.core.user_scope import bind_user, reset_user
+from app.services.business_usage import business_call_type
 from fastapi.staticfiles import StaticFiles
 
 from app.api.applications import router as applications_router
@@ -44,11 +45,20 @@ async def require_api_login(request: Request, call_next):
                             headers={"Cache-Control": "no-store"})
     request.state.principal = principal
     token = bind_user(principal.user_id)
+    call_types = {
+        "/api/resumes/analyze": "resume_analysis",
+        "/api/jobs/parse": "job_analysis",
+        "/api/discovery/imports": "job_analysis",
+        "/api/matches/analyze": "match_analysis",
+        "/api/library/reports/reanalyze": "match_analysis",
+    }
+    business_token = business_call_type.set(call_types.get(path) if request.method == "POST" else None)
     try:
         response = await call_next(request)
         response.headers["Cache-Control"] = "no-store"
         return response
     finally:
+        business_call_type.reset(business_token)
         reset_user(token)
 
 

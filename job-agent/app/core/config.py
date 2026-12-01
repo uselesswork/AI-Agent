@@ -46,6 +46,10 @@ class Settings(BaseSettings):
     langsmith_api_key: SecretStr | None = None
     langsmith_project: str = "job-agent"
     langsmith_endpoint: str = "https://api.smith.langchain.com"
+    hub_business_usage_enabled: bool = False
+    hub_business_usage_url: str = "http://127.0.0.1:18080"
+    hub_business_usage_path: str = "test-results/business-usage/outbox.sqlite"
+    hub_business_usage_price_version: str | None = None
     database_url: str = (
         "mysql+pymysql://job_agent:请修改密码@127.0.0.1:3306/job_agent?charset=utf8mb4"
     )

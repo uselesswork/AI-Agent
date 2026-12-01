@@ -1,13 +1,14 @@
 import json
+from datetime import UTC, datetime
 from time import perf_counter
 from typing import Any, Protocol
 from uuid import uuid4
 
 from openai import APIError, APITimeoutError, AsyncOpenAI
 
-from app.core.config import ProviderConfig
+from app.core.config import ProviderConfig, get_settings
 from app.observability.langsmith import LangSmithTracer
-from app.services.call_metadata import ModelCallMetadata, current_observer
+from app.services.call_metadata import ModelCallMetadata, current_observer, observe_model_calls
 
 
 class LLMServiceError(RuntimeError):
@@ -48,14 +49,47 @@ class OpenAICompatibleClient:
         return self.config.model
 
     async def generate_json(self, system_prompt: str, user_prompt: str) -> dict[str, Any]:
-        if self.tracer is None:
-            result, _ = await self._generate_json(system_prompt, user_prompt)
-            return result
-        return await self.tracer.run(
-            self.provider,
-            self.model,
-            lambda: self._generate_json(system_prompt, user_prompt),
-        )
+        from app.services.business_usage import business_call_type, submit
+
+        async def invoke():
+            if self.tracer is None:
+                result, _ = await self._generate_json(system_prompt, user_prompt)
+                return result
+            return await self.tracer.run(
+                self.provider, self.model, lambda: self._generate_json(system_prompt, user_prompt),
+            )
+
+        kind = business_call_type.get()
+        settings = get_settings()
+        if not kind or not settings.hub_business_usage_enabled or current_observer() is not None:
+            return await invoke()
+        started = perf_counter()
+        started_at = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+        details: list[ModelCallMetadata] = []
+        error_type = None
+        try:
+            with observe_model_calls(details.append):
+                return await invoke()
+        except BaseException as exc:
+            if isinstance(exc, LLMResponseError):
+                error_type = "invalid_response"
+            elif isinstance(exc, LLMServiceError):
+                error_type = "timeout" if isinstance(exc.__cause__, APITimeoutError) else "provider_error"
+            else:
+                error_type = "unexpected_error"
+            raise
+        finally:
+            call = details[0] if details else None
+            submit({
+                "requestId": call.request_id if call else uuid4().hex,
+                "source": "job-agent", "callType": kind, "provider": self.provider,
+                "modelId": call.model_id if call else None, "startedAt": started_at,
+                "latencyMs": call.latency_ms if call else max(0, round((perf_counter() - started) * 1000)),
+                "status": "error" if error_type else "success", "errorType": error_type,
+                "inputTokens": call.input_tokens if call else None,
+                "outputTokens": call.output_tokens if call else None,
+                "priceVersion": settings.hub_business_usage_price_version or None,
+            })
 
     async def _generate_json(
         self, system_prompt: str, user_prompt: str
