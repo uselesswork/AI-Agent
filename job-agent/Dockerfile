@@ -10,7 +10,9 @@ COPY alembic.ini ./
 COPY alembic ./alembic
 COPY scripts ./scripts
 RUN python -m pip install --no-cache-dir . \
-    && useradd --create-home --uid 10001 jobagent
+    && useradd --create-home --uid 10001 jobagent \
+    && mkdir -p /var/lib/job-agent \
+    && chown jobagent:jobagent /var/lib/job-agent
 
 USER jobagent
 EXPOSE 8000

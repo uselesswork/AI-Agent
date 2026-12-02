@@ -8,6 +8,8 @@ services:
       - "host.docker.internal:host-gateway"
     init: true
     read_only: true
+    volumes:
+      - business_usage_data:/var/lib/job-agent
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=64m
     healthcheck:
@@ -20,3 +22,6 @@ services:
       timeout: 5s
       retries: 3
       start_period: 15s
+
+volumes:
+  business_usage_data:
