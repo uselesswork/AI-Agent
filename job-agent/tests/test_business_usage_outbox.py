@@ -72,3 +72,28 @@ def test_sender_retains_failure_and_accepts_confirmed_retry(tmp_path, monkeypatc
     assert outbox.pending() == []
     assert calls[0][1] == 2
     assert b"prompt" not in calls[0][0].data
+
+
+def test_failed_head_does_not_block_later_calls(tmp_path, monkeypatch):
+    import json
+    from app.services import business_usage_sender
+
+    outbox = BusinessUsageOutbox(tmp_path / "queue.sqlite")
+    events = [{**payload(), "requestId": f"{i:032x}"} for i in range(6)]
+    for event in events:
+        outbox.enqueue(event)
+
+    class FakeResponse(BytesIO):
+        status = 200
+
+    def respond(request, timeout):
+        event = json.loads(request.data)
+        if event["requestId"] != events[-1]["requestId"]:
+            raise HTTPError(request.full_url, 409, "conflict", None, None)
+        return FakeResponse(json.dumps({"requestId": event["requestId"], "accepted": True}).encode())
+
+    monkeypatch.setattr(business_usage_sender, "urlopen", respond)
+    assert send_pending(outbox, "http://example.test", limit=5) == (0, 5)
+    assert send_pending(outbox, "http://example.test", limit=5) == (1, 4)
+    assert len(outbox.pending()) == 5
+    assert {e["requestId"] for e in outbox.pending()} == {e["requestId"] for e in events[:5]}

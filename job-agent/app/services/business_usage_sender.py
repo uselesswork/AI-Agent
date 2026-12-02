@@ -27,5 +27,6 @@ def send_pending(outbox: BusinessUsageOutbox, hub_url: str, limit: int = 100) ->
         if accepted and outbox.acknowledge(event["requestId"], event):
             sent += 1
         else:
+            outbox.defer(event["requestId"], event)
             failed += 1
     return sent, failed

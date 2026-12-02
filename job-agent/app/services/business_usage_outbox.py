@@ -89,3 +89,14 @@ class BusinessUsageOutbox:
                 "DELETE FROM pending WHERE request_id = ? AND payload = ?", (request_id, data)
             )
             return result.rowcount == 1
+
+    def defer(self, request_id: str, payload: dict) -> bool:
+        """将未确认的记录移到队尾，保留原始内容以便重试。"""
+        data = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+        with closing(self._connect()) as connection, connection:
+            connection.execute("BEGIN IMMEDIATE")
+            result = connection.execute(
+                "UPDATE pending SET rowid = (SELECT COALESCE(MAX(rowid), 0) + 1 FROM pending) "
+                "WHERE request_id = ? AND payload = ?", (request_id, data)
+            )
+            return result.rowcount == 1
