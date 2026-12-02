@@ -14,7 +14,7 @@ from uuid import uuid4
 from app.core.config import get_settings
 from app.models.candidate import CandidateProfile
 from app.models.job import JobProfile
-from app.services.evaluation import evaluate_case
+from app.services.evaluation import RULE_VERSION, evaluate_case
 from app.services.job_analyzer import build_job_analyzer
 from app.services.match_analyzer import build_match_analyzer
 from app.services.resume_analyzer import build_resume_analyzer
@@ -173,6 +173,7 @@ def main() -> int:
         report_file = args.report_file or (Path("test-results/job-reports") / f"{source_run_id}.json")
         report = {"sourceRunId": source_run_id,
                   "datasetSha256": hashlib.sha256(args.file.read_bytes()).hexdigest(),
+                  "ruleVersion": RULE_VERSION,
                   "runLabel": f"job-eval-{source_run_id[:12]}",
                   "resultSource": "LIVE_MODEL" if args.live else "OFFLINE_FIXTURE",
                   "modelId": model, "startedAt": started_at,

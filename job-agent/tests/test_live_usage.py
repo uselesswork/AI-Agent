@@ -224,6 +224,7 @@ def test_explicit_offline_hub_import_saves_sanitized_report(tmp_path, monkeypatc
     assert observed == [(report_path, "http://127.0.0.1:8080")]
     report = json.loads(report_path.read_text(encoding="utf-8"))
     assert report["resultSource"] == "OFFLINE_FIXTURE"
+    assert report["ruleVersion"] == "job-agent-rules-v1"
     assert report["modelId"] is None
     assert len(report["cases"]) == 20
     assert report["datasetSha256"]
@@ -258,4 +259,5 @@ def test_live_report_run_id_is_used_for_call_upload(tmp_path, monkeypatch) -> No
     assert evaluate_outputs.main() == 0
     assert uploads == [(usage_file, "hub-run")]
     assert json.loads(report_file.read_text(encoding="utf-8"))["resultSource"] == "LIVE_MODEL"
+    assert json.loads(report_file.read_text(encoding="utf-8"))["ruleVersion"] == "job-agent-rules-v1"
     assert pending_calls(usage_file, "hub-run")[0]["payload"]["inputTokens"] == 3

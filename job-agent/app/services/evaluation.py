@@ -8,6 +8,7 @@ from app.models.candidate import CandidateProfile
 from app.models.job import JobProfile
 from app.models.match import MatchResult
 
+RULE_VERSION = "job-agent-rules-v1"
 MODELS = {"resume": CandidateProfile, "job": JobProfile, "match": MatchResult}
 
 
